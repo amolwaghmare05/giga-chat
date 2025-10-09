@@ -3,14 +3,17 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { Bot, User } from "lucide-react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 interface ChatMessageProps {
   role: "user" | "assistant";
   content: string;
   isLoading?: boolean;
+  isStreaming?: boolean;
 }
 
-export function ChatMessage({ role, content, isLoading }: ChatMessageProps) {
+export function ChatMessage({ role, content, isLoading, isStreaming }: ChatMessageProps) {
   return (
     <div
       className={cn(
@@ -46,13 +49,45 @@ export function ChatMessage({ role, content, isLoading }: ChatMessageProps) {
               style={{ animationDelay: "300ms" }}
             />
           </div>
+        ) : role === "assistant" ? (
+          <div className="prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:p-0">
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+                ul: ({ children }) => <ul className="mb-2 ml-4 list-disc">{children}</ul>,
+                ol: ({ children }) => <ol className="mb-2 ml-4 list-decimal">{children}</ol>,
+                li: ({ children }) => <li className="mb-1">{children}</li>,
+                strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+                em: ({ children }) => <em className="italic">{children}</em>,
+                code: ({ inline, children, ...props }: any) => 
+                  inline ? (
+                    <code className="bg-muted px-1 py-0.5 rounded text-xs font-mono" {...props}>
+                      {children}
+                    </code>
+                  ) : (
+                    <code className="block bg-muted p-2 rounded text-xs font-mono overflow-x-auto" {...props}>
+                      {children}
+                    </code>
+                  ),
+                h1: ({ children }) => <h1 className="text-lg font-bold mb-2">{children}</h1>,
+                h2: ({ children }) => <h2 className="text-base font-bold mb-2">{children}</h2>,
+                h3: ({ children }) => <h3 className="text-sm font-bold mb-2">{children}</h3>,
+                blockquote: ({ children }) => (
+                  <blockquote className="border-l-2 border-muted-foreground pl-3 italic mb-2">
+                    {children}
+                  </blockquote>
+                ),
+              }}
+            >
+              {content}
+            </ReactMarkdown>
+            {isStreaming && (
+              <span className="inline-block w-1.5 h-4 bg-current ml-0.5 animate-pulse" />
+            )}
+          </div>
         ) : (
-          content.split('\n').map((line, index) => (
-            <span key={index}>
-              {line}
-              <br />
-            </span>
-          ))
+          <div className="whitespace-pre-wrap">{content}</div>
         )}
       </div>
 

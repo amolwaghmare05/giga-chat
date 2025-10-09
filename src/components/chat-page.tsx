@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowUp, Bot, Eraser } from "lucide-react";
+import { ArrowUp, ArrowDown, Bot, Eraser, Square } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -38,6 +38,11 @@ type ChatFormValues = z.infer<typeof chatFormSchema>;
 export function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isPending, startTransition] = useTransition();
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [streamingMessage, setStreamingMessage] = useState<string>("");
+  const [showScrollButton, setShowScrollButton] = useState(false);
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const shouldIgnoreResponseRef = useRef(false);
   const { toast } = useToast();
   const viewportRef = useRef<HTMLDivElement>(null);
 
@@ -48,14 +53,41 @@ export function ChatPage() {
     },
   });
 
+  // Auto-scroll to bottom when new messages arrive (only if user hasn't scrolled up)
   useEffect(() => {
+    if (viewportRef.current && !isUserScrolling) {
+      viewportRef.current.scrollTo({
+        top: viewportRef.current.scrollHeight,
+        behavior: "smooth",
+      });
+    }
+  }, [messages, isPending, streamingMessage, isUserScrolling]);
+
+  // Handle scroll detection to show/hide scroll button
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const handleScroll = () => {
+      const { scrollTop, scrollHeight, clientHeight } = viewport;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      setShowScrollButton(!isNearBottom);
+      setIsUserScrolling(!isNearBottom ? true : false);
+    };
+
+    viewport.addEventListener('scroll', handleScroll);
+    return () => viewport.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToBottom = () => {
+    setIsUserScrolling(false);
     if (viewportRef.current) {
       viewportRef.current.scrollTo({
         top: viewportRef.current.scrollHeight,
         behavior: "smooth",
       });
     }
-  }, [messages, isPending]);
+  };
 
   const onSubmit = (data: ChatFormValues) => {
     const userMessage: Message = {
@@ -67,33 +99,92 @@ export function ChatPage() {
     setMessages((prev) => [...prev, userMessage]);
     form.reset();
     
+    shouldIgnoreResponseRef.current = false;
+    setIsGenerating(true);
+    setStreamingMessage("");
+    setIsUserScrolling(false); // Reset scroll state when new message is sent
+    
     startTransition(async () => {
       const chatHistory = [...messages, userMessage].map(({id, ...rest}) => rest);
 
-      const result = await sendMessageAction({
-        message: data.message,
-        chatHistory: chatHistory,
-      });
-      
-      if ("error" in result) {
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: result.error,
+      try {
+        const result = await sendMessageAction({
+          message: data.message,
+          chatHistory: chatHistory,
         });
-        setMessages(prev => prev.slice(0, -1));
-      } else {
-        const aiMessage: Message = {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: result.reply,
-        };
-        setMessages((prev) => [...prev, aiMessage]);
+        
+        // Check if user clicked stop while we were waiting
+        if (shouldIgnoreResponseRef.current) {
+          setStreamingMessage("");
+          return;
+        }
+        
+        if ("error" in result) {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: result.error,
+          });
+          setMessages(prev => prev.slice(0, -1));
+          setStreamingMessage("");
+        } else {
+          // Simulate streaming effect
+          const fullText = result.reply;
+          const words = fullText.split(' ');
+          
+          for (let i = 0; i < words.length; i++) {
+            if (shouldIgnoreResponseRef.current) {
+              setStreamingMessage("");
+              return;
+            }
+            
+            const currentText = words.slice(0, i + 1).join(' ');
+            setStreamingMessage(currentText + (i < words.length - 1 ? ' ' : ''));
+            
+            // Adjust speed: faster = lower delay, slower = higher delay
+            await new Promise(resolve => setTimeout(resolve, 30));
+          }
+          
+          // Add the complete message
+          const aiMessage: Message = {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: fullText,
+          };
+          setMessages((prev) => [...prev, aiMessage]);
+          setStreamingMessage("");
+        }
+      } catch (error: any) {
+        if (!shouldIgnoreResponseRef.current && error.name !== 'AbortError') {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "An unexpected error occurred.",
+          });
+          setMessages(prev => prev.slice(0, -1));
+        }
+        setStreamingMessage("");
+      } finally {
+        setIsGenerating(false);
       }
     });
   };
 
+  const handleStop = () => {
+    shouldIgnoreResponseRef.current = true;
+    setIsGenerating(false);
+    setStreamingMessage("");
+    
+    // Remove the last user message since we're stopping
+    setMessages(prev => prev.slice(0, -1));
+  };
+
   const handleNewChat = () => {
+    if (isGenerating) {
+      shouldIgnoreResponseRef.current = true;
+      setIsGenerating(false);
+      setStreamingMessage("");
+    }
     setMessages([]);
   };
 
@@ -111,7 +202,7 @@ export function ChatPage() {
           </Button>
         </CardHeader>
 
-        <CardContent className="flex-1 overflow-hidden p-0">
+        <CardContent className="flex-1 overflow-hidden p-0 relative">
           <ScrollArea className="h-full" viewportRef={viewportRef}>
             <div className="p-6 space-y-2">
               {messages.length === 0 ? (
@@ -127,11 +218,29 @@ export function ChatPage() {
                   <ChatMessage key={message.id} {...message} />
                 ))
               )}
-              {isPending && (
+              {streamingMessage && (
+                <ChatMessage role="assistant" content={streamingMessage} isStreaming={true} />
+              )}
+              {isPending && !streamingMessage && (
                 <ChatMessage role="assistant" content="" isLoading={true} />
               )}
             </div>
           </ScrollArea>
+          
+          {/* Scroll to Bottom Button */}
+          {showScrollButton && (
+            <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10">
+              <Button
+                onClick={scrollToBottom}
+                size="icon"
+                variant="secondary"
+                className="rounded-full shadow-lg hover:shadow-xl transition-all"
+              >
+                <ArrowDown className="h-4 w-4" />
+                <span className="sr-only">Scroll to bottom</span>
+              </Button>
+            </div>
+          )}
         </CardContent>
 
         <CardFooter className="border-t p-4">
@@ -150,11 +259,11 @@ export function ChatPage() {
                         placeholder="Say something friendly..."
                         className="resize-none"
                         rows={1}
-                        disabled={isPending}
+                        disabled={isGenerating}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault();
-                            if(form.getValues("message").trim()) {
+                            if(form.getValues("message").trim() && !isGenerating) {
                                 form.handleSubmit(onSubmit)();
                             }
                           }
@@ -166,10 +275,27 @@ export function ChatPage() {
                   </FormItem>
                 )}
               />
-              <Button type="submit" size="icon" disabled={isPending || !form.formState.isValid}>
-                <ArrowUp className="h-5 w-5" />
-                <span className="sr-only">Send</span>
-              </Button>
+              {isGenerating ? (
+                <Button 
+                  type="button" 
+                  size="icon" 
+                  onClick={handleStop}
+                  className="shrink-0"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                  <span className="sr-only">Stop</span>
+                </Button>
+              ) : (
+                <Button 
+                  type="submit" 
+                  size="icon" 
+                  disabled={!form.formState.isValid}
+                  className="shrink-0"
+                >
+                  <ArrowUp className="h-5 w-5" />
+                  <span className="sr-only">Send</span>
+                </Button>
+              )}
             </form>
           </Form>
         </CardFooter>
