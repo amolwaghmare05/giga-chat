@@ -26,14 +26,6 @@ export async function intelligentReply(input: IntelligentReplyInput): Promise<In
   return intelligentReplyFlow(input);
 }
 
-const prompt = ai.definePrompt({
-  name: 'intelligentReplyPrompt',
-  system: 'You are a helpful AI assistant.',
-  input: {schema: z.object({ message: z.string() })},
-  output: {schema: IntelligentReplyOutputSchema},
-  prompt: '{{{message}}}',
-});
-
 const intelligentReplyFlow = ai.defineFlow(
   {
     name: 'intelligentReplyFlow',
@@ -42,11 +34,21 @@ const intelligentReplyFlow = ai.defineFlow(
   },
   async ({message, chatHistory}) => {
     const history = chatHistory.map(msg => ({
-      role: msg.role,
+      role: msg.role === 'assistant' ? 'model' : 'user',
       content: [{ text: msg.content }],
     }));
 
-    const {output} = await prompt({message}, {history});
-    return output!;
+    const llmResponse = await ai.generate({
+      model: 'gemini-1.5-flash-latest',
+      prompt: { text: message },
+      history: history,
+    });
+    
+    const output = llmResponse.text;
+    if (!output) {
+      throw new Error('No output generated');
+    }
+    
+    return { reply: output };
   }
 );
