@@ -41,7 +41,7 @@ const intelligentReplyFlow = ai.defineFlow(
     const llmResponse = await ai.generate({
       model: 'gemini-1.5-flash',
       prompt: { text: message },
-      history: history,
+      history,
     });
     
     const output = llmResponse.text;
