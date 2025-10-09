@@ -39,7 +39,7 @@ const intelligentReplyFlow = ai.defineFlow(
     }));
 
     const llmResponse = await ai.generate({
-      model: 'gemini-1.5-flash',
+      model: 'googleai/gemini-pro',
       prompt: { text: message },
       history,
     });
