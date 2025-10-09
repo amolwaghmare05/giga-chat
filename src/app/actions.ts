@@ -6,7 +6,7 @@ export async function sendMessageAction(input: IntelligentReplyInput): Promise<{
   try {
     const response = await intelligentReply(input);
     if (!response.reply) {
-      return { error: "The AI did not provide a reply. Please try again." };
+      return { error: "The AI returned an empty reply. Please check the flow." };
     }
     return { reply: response.reply };
   } catch (e: any) {
