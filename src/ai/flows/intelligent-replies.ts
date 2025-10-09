@@ -35,7 +35,7 @@ const prompt = ai.definePrompt({
   Use the following chat history to maintain context and generate relevant responses:
 
   {{#each chatHistory}}
-  {{#if (eq this.role "user")}}
+  {{#if (eq this.role 'user')}}
   User: {{{this.content}}}
   {{else}}
   You: {{{this.content}}}
