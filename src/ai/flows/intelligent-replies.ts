@@ -28,7 +28,7 @@ export async function intelligentReply(input: IntelligentReplyInput): Promise<In
 
 const prompt = ai.definePrompt({
   name: 'intelligentReplyPrompt',
-  system: 'You are a friendly, minimalist chatbot having a conversation with a user.',
+  system: 'You are a helpful AI assistant.',
   input: {schema: z.object({ message: z.string() })},
   output: {schema: IntelligentReplyOutputSchema},
   prompt: '{{{message}}}',
@@ -41,7 +41,12 @@ const intelligentReplyFlow = ai.defineFlow(
     outputSchema: IntelligentReplyOutputSchema,
   },
   async ({message, chatHistory}) => {
-    const {output} = await prompt({message}, {history: chatHistory});
+    const history = chatHistory.map(msg => ({
+      role: msg.role,
+      content: [{ text: msg.content }],
+    }));
+
+    const {output} = await prompt({message}, {history});
     return output!;
   }
 );
