@@ -1,0 +1,142 @@
+# ⚡ QUICK START - 5 Minutes Setup
+
+## 🎯 **For Your Friend's Laptop**
+
+### **Step 1: Check Node.js** (1 min)
+```bash
+node --version
+```
+If not installed → Download from [nodejs.org](https://nodejs.org)
+
+---
+
+### **Step 2: Extract & Navigate** (1 min)
+```bash
+# Extract the zip file to any folder
+# Then open terminal in that folder
+
+cd path/to/studio
+```
+
+---
+
+### **Step 3: Install Dependencies** (2 min)
+```bash
+npm install
+```
+⏳ Wait for installation to complete
+
+---
+
+### **Step 4: Create .env File** (30 sec)
+
+Create a file named `.env` in the `studio` folder with:
+```
+GOOGLE_GENAI_API_KEY=AIzaSyBVEzkPwJ8AiN9hlqFfmUN-NjN5O7XHYyk
+```
+
+**Important:** 
+- File name must be exactly `.env` (with the dot)
+- No `.txt` extension
+- Save it in the `studio` folder (same level as `package.json`)
+
+---
+
+### **Step 5: Run the App** (30 sec)
+```bash
+npm run dev
+```
+
+---
+
+### **Step 6: Open Browser**
+Go to: **http://localhost:9002**
+
+---
+
+## ✅ **That's It!**
+
+The chatbot should now be running on your friend's laptop! 🎉
+
+---
+
+## 🐛 **If Something Goes Wrong:**
+
+### Problem: "npm not found"
+**Fix:** Install Node.js from [nodejs.org](https://nodejs.org)
+
+### Problem: "Port already in use"
+**Fix (Windows):**
+```powershell
+Get-Process -Id (Get-NetTCPConnection -LocalPort 9002).OwningProcess | Stop-Process -Force
+npm run dev
+```
+
+### Problem: "API error"
+**Fix:** 
+1. Make sure `.env` file exists in `studio` folder
+2. Check the API key is correct
+3. Restart the server (`Ctrl+C` then `npm run dev`)
+
+---
+
+## 📂 **What Should Be in the Folder:**
+
+After extraction:
+```
+studio/
+├── src/               ✅ Should exist
+├── package.json       ✅ Should exist
+├── .env              ⚠️ YOU create this
+├── .gitignore        ✅ Should exist
+└── ...other files
+```
+
+After `npm install`:
+```
+studio/
+├── node_modules/     ✅ Created by npm install
+└── ...
+```
+
+---
+
+## 🎯 **Complete Command Sequence:**
+
+```bash
+# 1. Navigate to project
+cd "C:\path\to\studio"
+
+# 2. Install
+npm install
+
+# 3. Create .env (Windows PowerShell)
+Set-Content -Path ".env" -Value "GOOGLE_GENAI_API_KEY=AIzaSyBVEzkPwJ8AiN9hlqFfmUN-NjN5O7XHYyk"
+
+# Or create .env manually with text editor
+
+# 4. Run
+npm run dev
+
+# 5. Open http://localhost:9002
+```
+
+---
+
+## 📱 **Bonus: Access from Phone**
+
+1. Find your laptop's IP address:
+   ```bash
+   ipconfig  # Windows
+   ifconfig  # Mac/Linux
+   ```
+
+2. On phone (same WiFi), open:
+   ```
+   http://YOUR_IP:9002
+   ```
+   Example: `http://192.168.1.100:9002`
+
+---
+
+**Need detailed help?** Check `SETUP_GUIDE.md` in the project folder!
