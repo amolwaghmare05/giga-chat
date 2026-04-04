@@ -34,14 +34,14 @@ const intelligentReplyFlow = ai.defineFlow(
   },
   async ({message, chatHistory}) => {
     const history = chatHistory.map(msg => ({
-      role: msg.role === 'assistant' ? 'model' : 'user',
+      role: (msg.role === 'assistant' ? 'model' : 'user') as 'model' | 'user',
       content: [{ text: msg.content }],
     }));
 
     const llmResponse = await ai.generate({
-      model: 'googleai/gemini-flash-latest',
-      prompt: { text: message },
-      history,
+      model: 'googleai/gemini-2.5-flash',
+      messages: history,
+      prompt: message,
     });
     
     const output = llmResponse.text;

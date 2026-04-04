@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
 import { Icons } from "@/components/icons";
 import { ChatMessage } from "@/components/chat-message";
 import { Button } from "@/components/ui/button";
@@ -37,11 +38,12 @@ type ChatFormValues = z.infer<typeof chatFormSchema>;
 
 export function ChatPage() {
   const { toast } = useToast();
-  const { messages, setMessages, append, isLoading, stop } = useChat({
-    api: '/api/chat',
+  const { messages, setMessages, sendMessage, status, stop } = useChat({
+    transport: new DefaultChatTransport({ api: '/api/chat' }),
     onError: (err) => toast({ variant: 'destructive', title: 'Error', description: err.message }),
   });
   
+    const isLoading = status === 'streaming' || status === 'submitted';
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -74,7 +76,7 @@ export function ChatPage() {
     };
 
     viewport.addEventListener('scroll', handleScroll);
-    return () => viewport.removeEventListener('scroll', handleScroll);
+    console.log('MESSAGES:', messages); return () => viewport.removeEventListener('scroll', handleScroll);
   }, []);
 
   const scrollToBottom = () => {
@@ -90,7 +92,7 @@ export function ChatPage() {
   const onSubmit = async (data: ChatFormValues) => {
     form.reset();
     setIsUserScrolling(false);
-    await append({ role: 'user', content: data.message });
+    await sendMessage({ text: data.message });
   };
 
   const handleStop = () => stop();
@@ -100,7 +102,7 @@ export function ChatPage() {
     setMessages([]);
   };
 
-  return (
+  console.log('MESSAGES:', messages); return (
     <div className="flex h-full items-center justify-center p-4 lg:p-6">
       <Card className="w-full max-w-3xl h-full flex flex-col shadow-xl rounded-2xl">
         <CardHeader className="flex flex-row items-center justify-between border-b">
@@ -126,9 +128,12 @@ export function ChatPage() {
                     <p className="mt-2">Start a conversation by typing your message below.</p>       
                 </div>
               ) : (
-                messages.map((message) => (
-                  <ChatMessage key={message.id} role={message.role as 'user' | 'assistant'} content={message.content} />
-                ))
+                messages.map((message) => {
+                  const content = message.parts.find(p => p.type === 'text');
+                  console.log('MESSAGES:', messages); return (
+                    <ChatMessage key={message.id} role={message.role as 'user' | 'assistant'} content={content?.type === 'text' ? content.text : ''} />
+                  );
+                })
               )}
               {isLoading && messages.length > 0 && messages[messages.length - 1].role === 'user' && (
                 <ChatMessage role="assistant" content="" isLoading={true} />
