@@ -1,8 +1,8 @@
-import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createGroq } from '@ai-sdk/groq';
 import { streamText, convertToModelMessages } from 'ai';
 
-const google = createGoogleGenerativeAI({
-  apiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY
+const groq = createGroq({
+  apiKey: process.env.GROQ_API_KEY
 });
 
 // Allow streaming responses up to 30 seconds
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const coreMessages = await convertToModelMessages(messages);
 
   const result = streamText({
-    model: google('gemini-2.5-flash'), // or gemini-2.0-flash, but falling back to 1.5 because of their quota issue, but let's test if gemini-1.5-flash works directly via Google generative language API (this uses the same api route and key)
+    model: groq('llama-3.1-8b-instant'),
     messages: coreMessages,
   });
 
