@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { sendMessageAction } from "@/app/actions";
+import { useChat } from "@ai-sdk/react";
 import { Icons } from "@/components/icons";
 import { ChatMessage } from "@/components/chat-message";
 import { Button } from "@/components/ui/button";
@@ -36,34 +36,32 @@ const chatFormSchema = z.object({
 type ChatFormValues = z.infer<typeof chatFormSchema>;
 
 export function ChatPage() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [isPending, startTransition] = useTransition();
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [streamingMessage, setStreamingMessage] = useState<string>("");
+  const { toast } = useToast();
+  const { messages, setMessages, append, isLoading, stop } = useChat({
+    api: '/api/chat',
+    onError: (err) => toast({ variant: 'destructive', title: 'Error', description: err.message }),
+  });
+  
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [isUserScrolling, setIsUserScrolling] = useState(false);
-  const shouldIgnoreResponseRef = useRef(false);
-  const { toast } = useToast();
   const viewportRef = useRef<HTMLDivElement>(null);
 
   const form = useForm<ChatFormValues>({
     resolver: zodResolver(chatFormSchema),
     defaultValues: {
-      message: "",
+      message: '',
     },
   });
 
-  // Auto-scroll to bottom when new messages arrive (only if user hasn't scrolled up)
   useEffect(() => {
     if (viewportRef.current && !isUserScrolling) {
       viewportRef.current.scrollTo({
         top: viewportRef.current.scrollHeight,
-        behavior: "smooth",
+        behavior: 'smooth',
       });
     }
-  }, [messages, isPending, streamingMessage, isUserScrolling]);
+  }, [messages, isUserScrolling]);
 
-  // Handle scroll detection to show/hide scroll button
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -84,107 +82,21 @@ export function ChatPage() {
     if (viewportRef.current) {
       viewportRef.current.scrollTo({
         top: viewportRef.current.scrollHeight,
-        behavior: "smooth",
+        behavior: 'smooth',
       });
     }
   };
 
-  const onSubmit = (data: ChatFormValues) => {
-    const userMessage: Message = {
-      id: Date.now().toString(36) + Math.random().toString(36).substring(2),
-      role: "user",
-      content: data.message,
-    };
-    
-    setMessages((prev) => [...prev, userMessage]);
+  const onSubmit = async (data: ChatFormValues) => {
     form.reset();
-    
-    shouldIgnoreResponseRef.current = false;
-    setIsGenerating(true);
-    setStreamingMessage("");
-    setIsUserScrolling(false); // Reset scroll state when new message is sent
-    
-    startTransition(async () => {
-      const chatHistory = [...messages, userMessage].map(({id, ...rest}) => rest);
-
-      try {
-        const result = await sendMessageAction({
-          message: data.message,
-          chatHistory: chatHistory,
-        });
-        
-        // Check if user clicked stop while we were waiting
-        if (shouldIgnoreResponseRef.current) {
-          setStreamingMessage("");
-          return;
-        }
-        
-        if ("error" in result) {
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: result.error,
-          });
-          setMessages(prev => prev.slice(0, -1));
-          setStreamingMessage("");
-        } else {
-          // Simulate streaming effect
-          const fullText = result.reply;
-          const words = fullText.split(' ');
-          
-          for (let i = 0; i < words.length; i++) {
-            if (shouldIgnoreResponseRef.current) {
-              setStreamingMessage("");
-              return;
-            }
-            
-            const currentText = words.slice(0, i + 1).join(' ');
-            setStreamingMessage(currentText + (i < words.length - 1 ? ' ' : ''));
-            
-            // Adjust speed: faster = lower delay, slower = higher delay
-            await new Promise(resolve => setTimeout(resolve, 5));
-          }
-          
-          // Add the complete message
-          const aiMessage: Message = {
-            id: Date.now().toString(36) + Math.random().toString(36).substring(2),
-            role: "assistant",
-            content: fullText,
-          };
-          setMessages((prev) => [...prev, aiMessage]);
-          setStreamingMessage("");
-        }
-      } catch (error: any) {
-        if (!shouldIgnoreResponseRef.current && error.name !== 'AbortError') {
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: "An unexpected error occurred.",
-          });
-          setMessages(prev => prev.slice(0, -1));
-        }
-        setStreamingMessage("");
-      } finally {
-        setIsGenerating(false);
-      }
-    });
+    setIsUserScrolling(false);
+    await append({ role: 'user', content: data.message });
   };
 
-  const handleStop = () => {
-    shouldIgnoreResponseRef.current = true;
-    setIsGenerating(false);
-    setStreamingMessage("");
-    
-    // Remove the last user message since we're stopping
-    setMessages(prev => prev.slice(0, -1));
-  };
+  const handleStop = () => stop();
 
   const handleNewChat = () => {
-    if (isGenerating) {
-      shouldIgnoreResponseRef.current = true;
-      setIsGenerating(false);
-      setStreamingMessage("");
-    }
+    stop();
     setMessages([]);
   };
 
@@ -210,32 +122,23 @@ export function ChatPage() {
                     <div className="bg-card p-8 rounded-full border shadow-sm">
                       <Bot size={48} className="text-accent" />
                     </div>
-                    <h2 className="mt-6 text-2xl font-semibold">How can I help you today?</h2>
-                    <p className="mt-2">Start a conversation by typing your message below.</p>
+                    <h2 className="mt-6 text-2xl font-semibold">How can I help you today?</h2>       
+                    <p className="mt-2">Start a conversation by typing your message below.</p>       
                 </div>
               ) : (
                 messages.map((message) => (
-                  <ChatMessage key={message.id} {...message} />
+                  <ChatMessage key={message.id} role={message.role as 'user' | 'assistant'} content={message.content} />
                 ))
               )}
-              {streamingMessage && (
-                <ChatMessage role="assistant" content={streamingMessage} isStreaming={true} />
-              )}
-              {isPending && !streamingMessage && (
+              {isLoading && messages.length > 0 && messages[messages.length - 1].role === 'user' && (
                 <ChatMessage role="assistant" content="" isLoading={true} />
               )}
             </div>
           </ScrollArea>
-          
-          {/* Scroll to Bottom Button */}
+
           {showScrollButton && (
             <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 z-10">
-              <Button
-                onClick={scrollToBottom}
-                size="icon"
-                variant="secondary"
-                className="rounded-full shadow-lg hover:shadow-xl transition-all"
-              >
+              <Button onClick={scrollToBottom} size="icon" variant="secondary" className="rounded-full shadow-lg hover:shadow-xl transition-all">
                 <ArrowDown className="h-4 w-4" />
                 <span className="sr-only">Scroll to bottom</span>
               </Button>
@@ -245,10 +148,7 @@ export function ChatPage() {
 
         <CardFooter className="border-t p-4">
           <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit(onSubmit)}
-              className="flex w-full items-start gap-2"
-            >
+            <form onSubmit={form.handleSubmit(onSubmit)} className="flex w-full items-start gap-2">
               <FormField
                 control={form.control}
                 name="message"
@@ -259,11 +159,11 @@ export function ChatPage() {
                         placeholder="Say something friendly..."
                         className="resize-none"
                         rows={1}
-                        disabled={isGenerating}
+                        disabled={isLoading}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
+                          if (e.key === 'Enter' && !e.shiftKey) {
                             e.preventDefault();
-                            if(form.getValues("message").trim() && !isGenerating) {
+                            if(form.getValues('message').trim() && !isLoading) {
                                 form.handleSubmit(onSubmit)();
                             }
                           }
@@ -275,23 +175,13 @@ export function ChatPage() {
                   </FormItem>
                 )}
               />
-              {isGenerating ? (
-                <Button 
-                  type="button" 
-                  size="icon" 
-                  onClick={handleStop}
-                  className="shrink-0"
-                >
+              {isLoading ? (
+                <Button type="button" size="icon" onClick={handleStop} className="shrink-0">
                   <Square className="h-4 w-4 fill-current" />
                   <span className="sr-only">Stop</span>
                 </Button>
               ) : (
-                <Button 
-                  type="submit" 
-                  size="icon" 
-                  disabled={!form.formState.isValid}
-                  className="shrink-0"
-                >
+                <Button type="submit" size="icon" disabled={!form.formState.isValid} className="shrink-0">
                   <ArrowUp className="h-5 w-5" />
                   <span className="sr-only">Send</span>
                 </Button>
