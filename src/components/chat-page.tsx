@@ -40,7 +40,16 @@ export function ChatPage() {
   const { toast } = useToast();
   const { messages, setMessages, sendMessage, status, stop } = useChat({
     transport: new DefaultChatTransport({ api: '/api/chat' }),
-    onError: (err) => toast({ variant: 'destructive', title: 'Error', description: err.message }),
+    onError: (err) => {
+      const isRateLimit = err.message.includes('429') || err.message.toLowerCase().includes('rate limit') || err.message.toLowerCase().includes('exceeded');
+      toast({ 
+        variant: 'destructive', 
+        title: isRateLimit ? 'Too Many Requests' : 'Error', 
+        description: isRateLimit 
+          ? "I'm receiving too many requests right now. Please wait a minute and try again!" 
+          : err.message 
+      });
+    },
   });
   
     const isLoading = status === 'streaming' || status === 'submitted';
