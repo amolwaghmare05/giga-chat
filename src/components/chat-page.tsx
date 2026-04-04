@@ -91,7 +91,7 @@ export function ChatPage() {
 
   const onSubmit = (data: ChatFormValues) => {
     const userMessage: Message = {
-      id: crypto.randomUUID(),
+      id: Date.now().toString(36) + Math.random().toString(36).substring(2),
       role: "user",
       content: data.message,
     };
@@ -147,7 +147,7 @@ export function ChatPage() {
           
           // Add the complete message
           const aiMessage: Message = {
-            id: crypto.randomUUID(),
+            id: Date.now().toString(36) + Math.random().toString(36).substring(2),
             role: "assistant",
             content: fullText,
           };
