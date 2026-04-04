@@ -142,7 +142,7 @@ export function ChatPage() {
             setStreamingMessage(currentText + (i < words.length - 1 ? ' ' : ''));
             
             // Adjust speed: faster = lower delay, slower = higher delay
-            await new Promise(resolve => setTimeout(resolve, 30));
+            await new Promise(resolve => setTimeout(resolve, 5));
           }
           
           // Add the complete message
